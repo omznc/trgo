@@ -511,6 +511,58 @@ describe("kp relay", () => {
 		expect([...seen, ...relayed]).toEqual([]);
 	});
 
+	describe("vinted 429 fallback", () => {
+		const reply429 = (status = 429) => {
+			globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+				seen.push({ url: String(input), headers: new Headers(init?.headers), method: init?.method });
+				return new Response("x", { status });
+			}) as typeof fetch;
+		};
+
+		test("retries once through the relay", async () => {
+			reply429();
+			const res = await call("/vintedhr/catalog?search_text=x", { headers: { accept: "application/json" } }, kpEnv);
+			expect(res.status).toBe(200);
+			expect(await res.text()).toBe("page");
+			expect(relayed).toHaveLength(1);
+			expect(relayed[0].url).toBe("http://kp-relay:8788/catalog?search_text=x");
+			expect(relayed[0].headers.get("x-relay-host")).toBe("vintedhr");
+			expect(relayed[0].headers.get("x-relay-secret")).toBe("s3");
+			expect(relayed[0].headers.get("accept")).toBe("application/json");
+			expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+		});
+
+		test("does not call the relay on a 200", async () => {
+			expect((await call("/vintedhr/catalog", {}, kpEnv)).status).toBe(200);
+			expect(relayed).toEqual([]);
+		});
+
+		test("does not call the relay for another host", async () => {
+			reply429();
+			expect((await call("/bolha/search/?q=x", {}, kpEnv)).status).toBe(429);
+			expect(relayed).toEqual([]);
+		});
+
+		test("returns the 429 without a relay binding", async () => {
+			reply429();
+			const res = await call("/vintedsi/catalog", {}, env);
+			expect(res.status).toBe(429);
+			expect(res.headers.get("access-control-allow-origin")).toBe(ORIGIN);
+		});
+
+		test("returns the 429 when the relay answers 5xx or throws", async () => {
+			reply429();
+			const bad = { fetch: async () => new Response("bad", { status: 502 }) };
+			expect((await call("/vintedat/catalog", {}, { ...kpEnv, KP_RELAY: bad } as typeof env)).status).toBe(429);
+			const down = {
+				fetch: async () => {
+					throw new Error("down");
+				},
+			};
+			expect((await call("/vintedat/catalog", {}, { ...kpEnv, KP_RELAY: down } as typeof env)).status).toBe(429);
+		});
+	});
+
 	test("keeps the existing routes", async () => {
 		const res = await call("/olx/search?q=1", {}, kpEnv);
 		expect(res.status).toBe(200);

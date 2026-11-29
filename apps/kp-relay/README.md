@@ -1,18 +1,20 @@
 # kp-relay
 
-A small relay for KupujemProdajem. The site blocks all Cloudflare Worker traffic with a 403. The relay runs on the owner's home server, so its requests leave from the home IP.
+A small relay for GET requests from the owner's home IP. KupujemProdajem blocks all Cloudflare Worker traffic with a 403, so the proxy always uses the relay for it. Vinted uses the relay only as a fallback: the proxy retries one time through the relay when Vinted answers a Worker request with 429. The container name stays `kp-relay`.
 
-The browser never talks to the relay. The browser talks to the proxy (`apps/proxy`, route `/kp/*`). The proxy talks to the relay through a Cloudflare Tunnel.
+The browser never talks to the relay. The browser talks to the proxy (`apps/proxy`). The proxy talks to the relay through a Cloudflare Tunnel.
 
 ## What it does
 
-- It forwards only `GET` to `https://www.kupujemprodajem.com` plus the path and query. Other methods get 405.
+- It forwards only `GET` plus the path and query. Other methods get 405.
+- The header `x-relay-host` picks the origin: `kp` (`https://www.kupujemprodajem.com`), `vintedhr`, `vintedsi` or `vintedat` (`https://www.vinted.hr`, `.si`, `.at`). No header means `kp`. An unknown value gets 400.
+- For a Vinted host the path must start with `/catalog`. Other paths get 400.
 - It needs the header `x-relay-secret`. The value must equal `RELAY_SECRET`. A wrong or missing value gets 401.
 - It returns 400 for a path that starts with `/api/`, or has `..`, `//` or a backslash. It checks the path before and after percent-decoding.
 - It sends a fixed browser User-Agent and fixed `accept` and `accept-language` headers.
 - It returns only the status, the `content-type` and the body.
-- It does not follow redirects. A redirect to another host returns 502.
-- It allows 30 upstream requests per 10 seconds in total. More requests get 429. This protects the home IP.
+- It does not follow redirects. A redirect to a host other than the selected origin returns 502.
+- It allows 30 upstream requests per 10 seconds in total. More requests get 429. One limit covers all hosts. This protects the home IP.
 
 ## What it does not do
 

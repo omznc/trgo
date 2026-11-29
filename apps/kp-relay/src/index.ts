@@ -1,8 +1,15 @@
-// Relay for KupujemProdajem. It makes GET requests from a home IP, because KP blocks Cloudflare.
+// Relay for GET requests from a home IP. KupujemProdajem blocks Cloudflare, so it always uses the relay.
+// Vinted uses it only as a fallback when the Worker gets a 429. Only "/catalog" is open on Vinted.
 // It writes no request logs. It forwards no client header.
 import { timingSafeEqual } from "node:crypto";
 
-const UPSTREAM = "https://www.kupujemprodajem.com";
+// The header "x-relay-host" picks the origin. No header means "kp", so an old proxy keeps working.
+const UPSTREAMS: Record<string, string> = {
+	kp: "https://www.kupujemprodajem.com",
+	vintedhr: "https://www.vinted.hr",
+	vintedsi: "https://www.vinted.si",
+	vintedat: "https://www.vinted.at",
+};
 const UA = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0";
 const MAX_REQUESTS = 30;
 const WINDOW_MS = 10_000;
@@ -26,6 +33,9 @@ export function isAllowedPath(pathAndQuery: string): boolean {
 	}
 }
 
+// A Vinted host may fetch only the catalog.
+const hostAllows = (host: string, raw: string) => host === "kp" || raw.split("?")[0].startsWith("/catalog");
+
 // shortcut: one process, in memory. Use a shared store if you run more than one copy.
 export function makeLimiter(max = MAX_REQUESTS, windowMs = WINDOW_MS, now: () => number = Date.now) {
 	const times: number[] = [];
@@ -44,11 +54,14 @@ export function makeHandler(secret: string, allow: () => boolean = makeLimiter()
 		if (!sameSecret(request.headers.get("x-relay-secret") ?? "", secret)) return new Response("unauthorized", { status: 401 });
 		// The raw request line keeps "..", "//" and "\" as sent. The URL parser would resolve some.
 		const raw = request.url.slice(new URL(request.url).origin.length);
-		if (!isAllowedPath(raw)) return new Response("bad path", { status: 400 });
+		const host = request.headers.get("x-relay-host") ?? "kp";
+		if (!Object.hasOwn(UPSTREAMS, host)) return new Response("bad host", { status: 400 });
+		if (!isAllowedPath(raw) || !hostAllows(host, raw)) return new Response("bad path", { status: 400 });
+		const upstream = UPSTREAMS[host];
 		if (!allow()) return new Response("too many requests", { status: 429 });
 		let res: Response;
 		try {
-			res = await fetch(UPSTREAM + raw, {
+			res = await fetch(upstream + raw, {
 				method: "GET",
 				headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml,*/*;q=0.8", "accept-language": "sr,en;q=0.8" },
 				redirect: "manual",
@@ -58,7 +71,7 @@ export function makeHandler(secret: string, allow: () => boolean = makeLimiter()
 		}
 		if (res.status >= 300 && res.status < 400) {
 			const location = res.headers.get("location");
-			if (location && new URL(location, UPSTREAM).origin !== UPSTREAM) return new Response("redirect to another host", { status: 502 });
+			if (location && new URL(location, upstream).origin !== upstream) return new Response("redirect to another host", { status: 502 });
 		}
 		const headers = new Headers();
 		const type = res.headers.get("content-type");

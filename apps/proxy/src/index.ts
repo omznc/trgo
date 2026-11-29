@@ -193,19 +193,41 @@ async function kpRoute(request: Request, env: Env, url: URL, cors: Headers): Pro
 	const target = new URL(KP_RELAY_ORIGIN + path);
 	if (target.origin !== KP_RELAY_ORIGIN) return text(400, "bad route", cors);
 	target.search = url.search;
-	const headers = new Headers({ "x-relay-secret": env.KP_RELAY_SECRET });
-	const accept = request.headers.get("accept");
-	if (accept) headers.set("accept", accept);
 	let upstream: Response;
 	try {
-		upstream = await env.KP_RELAY.fetch(target, { method: "GET", headers, redirect: "manual" });
+		upstream = await relayFetch(env.KP_RELAY, env.KP_RELAY_SECRET, "kp", target.pathname + target.search, request.headers.get("accept"));
 	} catch {
 		return text(502, "upstream unreachable", cors);
 	}
+	return relayResponse(upstream, cors);
+}
+
+function relayFetch(relay: Fetcher, secret: string, host: string, pathAndSearch: string, accept: string | null): Promise<Response> {
+	const headers = new Headers({ "x-relay-secret": secret, "x-relay-host": host });
+	if (accept) headers.set("accept", accept);
+	return relay.fetch(new URL(KP_RELAY_ORIGIN + pathAndSearch), { method: "GET", headers, redirect: "manual" });
+}
+
+function relayResponse(upstream: Response, cors: Headers): Response {
 	const out = new Headers(cors);
 	const type = upstream.headers.get("content-type");
 	if (type) out.set("content-type", type);
 	return new Response(upstream.body, { status: upstream.status, headers: out });
+}
+
+const VINTED_KEYS = new Set(["vintedhr", "vintedsi", "vintedat"]);
+
+// Vinted may rate-limit the Worker IP. One retry through the relay leaves from the home IP.
+async function vintedFallback(request: Request, env: Env, key: string, target: URL, first: Response, cors: Headers): Promise<Response> {
+	if (first.status !== 429 || request.method !== "GET" || !VINTED_KEYS.has(key) || !env.KP_RELAY || !env.KP_RELAY_SECRET) return first;
+	await first.body?.cancel();
+	try {
+		const retry = await relayFetch(env.KP_RELAY, env.KP_RELAY_SECRET, key, target.pathname + target.search, request.headers.get("accept"));
+		if (retry.status < 500) return relayResponse(retry, cors);
+	} catch {
+		// The client gets the 429 below.
+	}
+	return text(429, "too many requests", cors);
 }
 
 const FREE_DAILY_CAP = 150;
@@ -351,6 +373,6 @@ export default {
 		if (isKp(url.pathname)) return kpRoute(request, env, url, cors);
 		const route = resolveTarget(url);
 		if (!route) return text(400, "bad route", cors);
-		return proxy(request, route.key, route.target, cors);
+		return vintedFallback(request, env, route.key, route.target, await proxy(request, route.key, route.target, cors), cors);
 	},
 };

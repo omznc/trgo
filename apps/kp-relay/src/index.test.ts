@@ -43,6 +43,32 @@ describe("kp-relay", () => {
 		expect(sent.get("user-agent")).toContain("Mozilla/5.0");
 	});
 
+	test("routes a Vinted host to its origin", async () => {
+		const hosts = { vintedhr: "www.vinted.hr", vintedsi: "www.vinted.si", vintedat: "www.vinted.at" };
+		for (const [key, host] of Object.entries(hosts)) {
+			expect((await get("/catalog?search_text=x", { "x-relay-secret": SECRET, "x-relay-host": key })).status).toBe(200);
+			expect(calls.at(-1)?.url).toBe(`https://${host}/catalog?search_text=x`);
+		}
+	});
+
+	test("returns 400 for a Vinted path outside the catalog", async () => {
+		expect((await get("/member/1", { "x-relay-secret": SECRET, "x-relay-host": "vintedhr" })).status).toBe(400);
+		expect(calls).toEqual([]);
+	});
+
+	test("returns 400 for an unknown host", async () => {
+		for (const host of ["other", "toString"]) {
+			expect((await get("/catalog", { "x-relay-secret": SECRET, "x-relay-host": host })).status).toBe(400);
+		}
+		expect(calls).toEqual([]);
+	});
+
+	test("uses the KP origin without a host header, and for kp", async () => {
+		await get("/x");
+		await get("/x", { "x-relay-secret": SECRET, "x-relay-host": "kp" });
+		expect(calls.map((c) => c.url)).toEqual(["https://www.kupujemprodajem.com/x", "https://www.kupujemprodajem.com/x"]);
+	});
+
 	test("returns 405 for other methods", async () => {
 		for (const method of ["POST", "PUT", "DELETE", "HEAD"]) {
 			expect((await get("/x", { "x-relay-secret": SECRET }, method)).status).toBe(405);
