@@ -104,6 +104,26 @@ export function initHistory() {
 	enqueue(async () => set(newest(await db().all()).slice(0, MAX_CHATS)));
 }
 
+export const readChats = () => db().all();
+
+// Adds chats from another origin. Waits for initHistory, skips existing ids and keeps MAX_CHATS. Throws on a failed write.
+export async function importChats(incoming: StoredChat[]) {
+	if (incoming.length === 0) return;
+	if (typeof indexedDB === "undefined") throw new Error("no IndexedDB");
+	initHistory();
+	const run = queue.then(async () => {
+		for (const chat of newest(incoming)) {
+			if (chats.some((c) => c.id === chat.id)) continue;
+			const kept = await saveChat(db(), chats, chat);
+			// saveChat writes the chat even when it is older than every kept chat.
+			if (!kept.some((c) => c.id === chat.id)) await db().del(chat.id);
+			set(kept);
+		}
+	});
+	queue = run.catch(() => {});
+	await run;
+}
+
 export const getChat = (id: string) => chats.find((c) => c.id === id);
 export const listChats = () => chats;
 

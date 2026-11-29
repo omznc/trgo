@@ -1,9 +1,14 @@
 import { PostHogProvider } from "@posthog/react";
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { MigratePrompt } from "@/components/shell/MigratePrompt";
+import { gateOldOrigin } from "@/lib/migrate";
 import { SidePanelProvider } from "@/components/shell/side-panel";
 import { ANALYTICS_OPTIONS, analyticsOn, analyticsToken } from "@/lib/analytics";
 import { stringsBs as strings } from "@/lib/strings";
 import appCss from "../styles.css?url";
+
+// The old origin only hands its data to the new origin. It runs before the app mounts and never boots PostHog.
+const oldOrigin = gateOldOrigin();
 
 function PostHogApp({ children }: { children: React.ReactNode }) {
 	if (!analyticsOn || !analyticsToken) return children;
@@ -36,11 +41,16 @@ export const Route = createRootRoute({
 				<HeadContent />
 			</head>
 			<body>
-				<PostHogApp>
-					<SidePanelProvider>
-						<Outlet />
-					</SidePanelProvider>
-				</PostHogApp>
+				{oldOrigin ? (
+					<p>{strings.migrateWait}</p>
+				) : (
+					<PostHogApp>
+						<SidePanelProvider>
+							<Outlet />
+							<MigratePrompt />
+						</SidePanelProvider>
+					</PostHogApp>
+				)}
 				<Scripts />
 			</body>
 		</html>

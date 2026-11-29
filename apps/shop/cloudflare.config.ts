@@ -6,7 +6,7 @@ export default defineConfig({
 		compatibilityDate: "2026-09-15",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint: "@tanstack/react-start/server-entry",
-		// The old domain stays until the extension update with trgo.dev is live in both stores.
+		// The old domain stays so its page can hand the browser data to trgo.dev, then redirect.
 		domains: ["trgo.dev", "trgo.omarzunic.com"],
 	},
 });
