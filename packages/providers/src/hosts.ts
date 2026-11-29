@@ -12,7 +12,6 @@ export const UPSTREAMS: Record<string, string> = {
 	vintedhr: "https://www.vinted.hr",
 	vintedsi: "https://www.vinted.si",
 	vintedat: "https://www.vinted.at",
-	ilmotorsport: "https://www.ilmotorsport.de",
 };
 
 // These hosts are read-only through the proxy: GET only, these path prefixes only, no cookie, no authorization.
@@ -23,7 +22,6 @@ export const READ_ONLY: Record<string, string[]> = {
 	vintedhr: ["/catalog"],
 	vintedsi: ["/catalog"],
 	vintedat: ["/catalog"],
-	ilmotorsport: ["/en/s/"],
 };
 
 export const isReadOnly = (key: string) => Object.hasOwn(READ_ONLY, key);
@@ -34,13 +32,11 @@ export const EXTENSION_ERROR = "x-trgo-extension-error";
 // "paths" limits a host to some path prefixes. "extensionOnly" hosts have no proxy route to fall back to.
 export type ExtensionHost = { origin: string; credentials: "include" | "omit"; paths?: string[]; extensionOnly?: boolean };
 
-// These keys are proxy-only: the extension is in store review, so its host list must not grow.
-const PROXY_ONLY = ["bolha", "olxbg", "willhaben", "vintedhr", "vintedsi", "vintedat", "ilmotorsport"];
-
 // Only njuskalo needs the user's own session. The other hosts never get the browser cookies.
 // With the session, njuskalo could show the user's account pages, so it gets the search pages only.
+// A read-only host keeps the same path prefixes as in the proxy.
 export const EXTENSION_HOSTS: Record<string, ExtensionHost> = {
-	...Object.fromEntries(Object.entries(UPSTREAMS).filter(([key]) => !PROXY_ONLY.includes(key)).map(([key, origin]) => [key, { origin, credentials: "omit" as const }])),
+	...Object.fromEntries(Object.entries(UPSTREAMS).map(([key, origin]) => [key, { origin, credentials: "omit" as const, ...(isReadOnly(key) && { paths: READ_ONLY[key] }) }])),
 	kp: { origin: "https://www.kupujemprodajem.com", credentials: "omit" },
 	njuskalo: { origin: "https://www.njuskalo.hr", credentials: "include", paths: ["/search/"], extensionOnly: true },
 };

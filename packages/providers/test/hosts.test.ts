@@ -18,8 +18,7 @@ describe("proxy table", () => {
 		expect(proxy("/olxbg/api/v1/offers/?query=x")).not.toBeNull();
 		expect(proxy("/willhaben/iad/kaufen-und-verkaufen/marktplatz?keyword=x")).not.toBeNull();
 		expect(proxy("/vintedhr/catalog?search_text=x")).not.toBeNull();
-		expect(proxy("/ilmotorsport/en/s/?q=x&p=all")?.target.href).toBe("https://www.ilmotorsport.de/en/s/?q=x&p=all");
-		for (const path of ["/vintedhr/api/v2/users/me", "/vintedat/", "/ilmotorsport/en/myaccount", "/ilmotorsport/warenkorb/add/1","/bolha/", "/bolha/user/login", "/olxbg/api/v1/users/me", "/olxbg/", "/willhaben/iad/myprofile", "/willhaben/search/"]) {
+		for (const path of ["/vintedhr/api/v2/users/me", "/vintedat/", "/bolha/", "/bolha/user/login", "/olxbg/api/v1/users/me", "/olxbg/", "/willhaben/iad/myprofile", "/willhaben/search/"]) {
 			expect(proxy(path)).toBeNull();
 		}
 		expect(proxy("/olx/anything")).not.toBeNull();
@@ -68,11 +67,12 @@ describe("extension table", () => {
 		expect(Object.keys(EXTENSION_HOSTS)).toContain("kp");
 	});
 
-	test("the proxy-only keys are not in the extension table", () => {
-		for (const key of ["bolha", "olxbg", "willhaben", "vintedhr", "vintedsi", "vintedat", "ilmotorsport"]) {
-			expect(Object.keys(UPSTREAMS)).toContain(key);
-			expect(Object.keys(EXTENSION_HOSTS)).not.toContain(key);
+	test("the read-only hosts keep their proxy paths in the extension", () => {
+		for (const [key, paths] of Object.entries(READ_ONLY)) {
+			expect(EXTENSION_HOSTS[key]?.paths).toEqual(paths);
+			expect(resolveExtensionTarget(key, "/member/1", "")).toBeNull();
 		}
+		expect(resolveExtensionTarget("vintedhr", "/catalog", "?search_text=x")?.target.href).toBe("https://www.vinted.hr/catalog?search_text=x");
 	});
 
 	test("sends cookies only to njuskalo", () => {

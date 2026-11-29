@@ -19,6 +19,10 @@ The extension reads only these sites:
 - svex.ba, listing.api.svex.ba and search.api.svex.ba
 - www.kupujemprodajem.com
 - www.njuskalo.hr
+- www.bolha.com
+- www.olx.bg
+- www.willhaben.at
+- www.vinted.hr, www.vinted.si and www.vinted.at
 
 The extension answers only the trgo pages (trgo.dev, trgo.omarzunic.com
 and trgo.omznc.workers.dev). No other page can use it.

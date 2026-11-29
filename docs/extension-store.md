@@ -48,6 +48,15 @@ trgo page. The extension does nothing else with them.
 - `https://www.njuskalo.hr/*`: the Njuškalo search pages. The extension
   allows only paths under `/search/`. This is the one site that gets the
   cookies of the user, because the site needs them.
+- `https://www.bolha.com/*`: the Bolha search pages. Only paths under
+  `/search/`.
+- `https://www.olx.bg/*`: the OLX.bg offers API. Only paths under
+  `/api/v1/offers/`.
+- `https://www.willhaben.at/*`: the willhaben marketplace search pages.
+  Only paths under `/iad/kaufen-und-verkaufen/marktplatz`.
+- `https://www.vinted.hr/*`, `https://www.vinted.si/*` and
+  `https://www.vinted.at/*`: the Vinted catalog search. Only paths under
+  `/catalog`.
 
 - `https://trgo.dev/*`, `https://trgo.omarzunic.com/*` and
   `https://trgo.omznc.workers.dev/*`:
