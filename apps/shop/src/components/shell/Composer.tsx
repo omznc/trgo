@@ -1,9 +1,10 @@
 import { countryProviders, marketCountries, PROVIDERS, type ProviderId } from "@lagano/providers";
-import { ArrowUp, ChevronDown, ImagePlus } from "lucide-react";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ArrowUp, ChevronDown, ImagePlus, Plus, X } from "lucide-react";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { canInstall, storeUrl, useExtensionVersion } from "@/lib/extension";
 import { countryName } from "@/lib/market";
+import { deletePreset, type Preset, savePreset, usePresets } from "@/lib/presets";
 import { type KeyboardEvent, type MutableRefObject, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FileUIPart } from "ai";
 import {
@@ -185,7 +186,85 @@ function MarketItem({ market, checked, locked, onToggle }: { market: Market; che
 	);
 }
 
-function MarketsMenu({ selected, onToggle }: { selected: ProviderId[]; onToggle: (key: ProviderId) => void }) {
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
+// Without the extension, a preset skips the sites that need it. The same rule locks the items.
+const usable = (ids: ProviderId[], hasExtension: boolean) => (hasExtension ? ids : ids.filter((id) => !("needsExtension" in PROVIDERS[id])));
+
+// The field for the name of a new preset. Enter saves it and Escape cancels it.
+function PresetNameInput({ onSave, onCancel }: { onSave: (name: string) => void; onCancel: () => void }) {
+	const ref = useRef<HTMLInputElement>(null);
+	useEffect(() => ref.current?.focus(), []);
+	// The menu reads typed letters as a jump to an item, so the keys stay in the field.
+	const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+		event.stopPropagation();
+		if (event.key === "Enter") {
+			event.preventDefault();
+			if (event.currentTarget.value.trim()) onSave(event.currentTarget.value);
+		}
+		if (event.key === "Escape") onCancel();
+	};
+	return (
+		<input
+			ref={ref}
+			data-preset-input
+			type="text"
+			maxLength={40}
+			onKeyDown={onKey}
+			placeholder={strings.presetName}
+			aria-label={strings.presetName}
+			className="my-1 h-9 w-full rounded-xl bg-white/5 px-3 text-sm text-fg outline-none placeholder:text-fg-4 focus-visible:outline-2 focus-visible:outline-focus"
+		/>
+	);
+}
+
+function PresetRow({ preset, checked, onApply }: { preset: Preset; checked: boolean; onApply: (preset: Preset) => void }) {
+	return (
+		<div className="flex items-center gap-1">
+			<DropdownMenuCheckboxItem checked={checked} onCheckedChange={() => onApply(preset)} onSelect={(event) => event.preventDefault()} className="min-h-10 min-w-0 flex-1 rounded-xl text-sm">
+				<span className="truncate">{preset.name}</span>
+			</DropdownMenuCheckboxItem>
+			<button
+				type="button"
+				aria-label={`${strings.presetDelete}: ${preset.name}`}
+				onClick={() => deletePreset(preset.name)}
+				className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full text-fg-3 hover:bg-white/10 hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+			>
+				<X className="size-3.5" aria-hidden />
+			</button>
+		</div>
+	);
+}
+
+// The saved presets and the action that saves the current choice as a new one.
+function PresetsGroup({ selected, hasExtension, onSelect }: { selected: ProviderId[]; hasExtension: boolean; onSelect: (ids: ProviderId[]) => void }) {
+	const presets = usePresets();
+	const [naming, setNaming] = useState(false);
+	const apply = (preset: Preset) => {
+		const ids = usable(preset.ids, hasExtension);
+		if (ids.length) onSelect(ids);
+	};
+	return (
+		<>
+			<DropdownMenuGroup>
+				<DropdownMenuLabel className="px-2 pt-1.5 pb-0.5 text-xs text-fg-4">{strings.presets}</DropdownMenuLabel>
+				{presets.map((p) => (
+					<PresetRow key={p.name} preset={p} checked={sameSet(p.ids, selected)} onApply={apply} />
+				))}
+				{naming ? (
+					<PresetNameInput onSave={(name) => (savePreset(name, selected), setNaming(false))} onCancel={() => setNaming(false)} />
+				) : (
+					<DropdownMenuItem onSelect={(event) => (event.preventDefault(), setNaming(true))} className="min-h-10 rounded-xl text-sm">
+						<Plus aria-hidden />
+						{strings.presetSave}
+					</DropdownMenuItem>
+				)}
+			</DropdownMenuGroup>
+			<DropdownMenuSeparator />
+		</>
+	);
+}
+
+function MarketsMenu({ selected, onToggle, onSelect }: { selected: ProviderId[]; onToggle: (key: ProviderId) => void; onSelect: (ids: ProviderId[]) => void }) {
 	const on = MARKETS.flatMap((g) => g.providers).filter((m) => selected.includes(m.key));
 	const [only] = on;
 	const extra = on.length - MAX_LOGOS;
@@ -235,7 +314,12 @@ function MarketsMenu({ selected, onToggle }: { selected: ProviderId[]; onToggle:
 					<ChevronDown className="size-3.5 shrink-0" aria-hidden />
 				</button>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start" className="solid min-w-44 rounded-2xl p-1.5">
+			<DropdownMenuContent
+				align="start"
+				className="solid min-w-44 rounded-2xl p-1.5"
+				// Escape in the name field cancels the name only. It must not close the menu.
+				onEscapeKeyDown={(event) => event.target instanceof HTMLElement && event.target.hasAttribute("data-preset-input") && event.preventDefault()}
+			>
 				<input
 					ref={filterRef}
 					type="search"
@@ -246,6 +330,7 @@ function MarketsMenu({ selected, onToggle }: { selected: ProviderId[]; onToggle:
 					aria-label={strings.marketsFilter}
 					className="mb-1 h-9 w-full rounded-xl bg-white/5 px-3 text-sm text-fg outline-none placeholder:text-fg-4 focus-visible:outline-2 focus-visible:outline-focus"
 				/>
+				{!filter.trim() && <PresetsGroup selected={selected} hasExtension={hasExtension} onSelect={onSelect} />}
 				{groups.map((g) => (
 					<DropdownMenuGroup key={g.country}>
 						<DropdownMenuLabel className="px-2 pt-1.5 pb-0.5 text-xs text-fg-4">{countryName(g.country)}</DropdownMenuLabel>
@@ -348,7 +433,7 @@ export function Composer({
 			<div className="flex items-center justify-between gap-3 py-1.5 pr-1.5 pl-2.5">
 				<div className="-m-1 flex min-w-0 items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] [&>*]:shrink-0">
 					<AttachButton />
-					<MarketsMenu selected={selected} onToggle={toggle} />
+					<MarketsMenu selected={selected} onToggle={toggle} onSelect={onSelect} />
 					<ModelButton model={model} connected={connected} onChange={onModel} className="h-8 max-sm:hidden" />
 				</div>
 				<ActionButton busy={busy} canStop={canStop} onStop={onStop} />
