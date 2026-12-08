@@ -23,6 +23,7 @@ The extension reads only these sites:
 - www.olx.bg
 - www.willhaben.at
 - www.vinted.hr, www.vinted.si and www.vinted.at
+- www.ilmotorsport.de
 
 The extension answers only the trgo pages (trgo.dev, trgo.omarzunic.com
 and trgo.omznc.workers.dev). No other page can use it.

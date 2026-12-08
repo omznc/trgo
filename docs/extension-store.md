@@ -57,6 +57,8 @@ trgo page. The extension does nothing else with them.
 - `https://www.vinted.hr/*`, `https://www.vinted.si/*` and
   `https://www.vinted.at/*`: the Vinted catalog search. Only paths under
   `/catalog`.
+- `https://www.ilmotorsport.de/*`: the IL Motorsport search pages. Only
+  paths under `/en/s/`.
 
 - `https://trgo.dev/*`, `https://trgo.omarzunic.com/*` and
   `https://trgo.omznc.workers.dev/*`:
