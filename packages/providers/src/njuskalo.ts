@@ -34,17 +34,18 @@ type NjuskaloAd = {
 	highlights?: { id: string; value: string }[];
 };
 
-type NjuskaloState = {
-	searchPage?: {
-		pageData?: {
-			promotedListings?: NjuskaloAd[];
-			regularListings?: NjuskaloAd[];
-			listingsCount?: number;
-			totalPageCount?: number;
-			fields?: { page?: number };
-		};
+type NjuskaloPage = {
+	pageData?: {
+		promotedListings?: NjuskaloAd[];
+		regularListings?: NjuskaloAd[];
+		listingsCount?: number;
+		totalPageCount?: number;
+		fields?: { page?: number };
 	};
 };
+
+// The site moved the data from "searchPage" to "search". Read both keys.
+type NjuskaloState = { search?: NjuskaloPage; searchPage?: NjuskaloPage };
 
 // "1.250 €" is 1250. "1.250,50 €" is 1250.5. A range or an empty text is null.
 export function parseNjuskaloPrice(text: string | null | undefined): number | null {
@@ -93,7 +94,8 @@ function readState(html: string): NjuskaloState | undefined {
 
 // Ads that the seller paid to promote also show in the regular list. Regular ads go first, so a sort keeps its order.
 export function parseClassifiedsSearch(html: string, site: ClassifiedsSite): SearchResult {
-	const data = readState(html)?.searchPage?.pageData;
+	const state = readState(html);
+	const data = (state?.search ?? state?.searchPage)?.pageData;
 	if (!data) throw new Error(site.noData);
 	const listings = dedupe([...(data.regularListings ?? []), ...(data.promotedListings ?? [])].map((ad) => mapAd(ad, site)));
 	const { totalPageCount, fields } = data;

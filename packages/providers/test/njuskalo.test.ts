@@ -148,6 +148,12 @@ describe("njuskalo provider", () => {
 		expect(res.hasMore).toBe(true);
 	});
 
+	test("reads the page data from the new search key", () => {
+		const page = html.replace('"searchPage":', '"search":');
+		expect(page).not.toBe(html);
+		expect(parseNjuskaloSearch(page)).toEqual(parseNjuskaloSearch(html));
+	});
+
 	test("maps HTTP errors to the errors the shop explains", async () => {
 		const withStatus = (status: number) =>
 			createNjuskaloProvider({
