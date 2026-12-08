@@ -4,7 +4,7 @@ import { chooseMarket, countryName, getSelection, useSelection } from "@/lib/mar
 import { Check, ChevronRight, ChevronsUpDown, ExternalLink, Plus, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { deletePreset, savePreset, usePresets } from "@/lib/presets";
-import { Logo, MARKETS, type Market } from "@/components/shell/market-sites";
+import { filterMarkets, Logo, type Market } from "@/components/shell/market-sites";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LANG_INFO, LANGS, type Lang, lang, setLang } from "@/lib/lang";
 import { useSidePanel } from "@/components/shell/side-panel";
@@ -115,9 +115,15 @@ function SiteRow({ market, checked, locked, onToggle }: { market: Market; checke
 function SiteList() {
 	const selected = useSelection();
 	const hasExtension = useExtensionVersion() !== null;
+	const [filter, setFilter] = useState("");
+	const groups = filterMarkets(filter);
 	return (
 		<div className="flex flex-col gap-3">
-			{MARKETS.map((g) => (
+			<Group>
+				<input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={strings.marketsFilter} aria-label={strings.marketsFilter} className={`${ROW} ${FOCUS} w-full border-0 bg-transparent text-fg outline-none placeholder:text-fg-4`} />
+			</Group>
+			{groups.length === 0 && <p className="mx-4 my-0 text-[13px] text-fg-4">{strings.marketsNone}</p>}
+			{groups.map((g) => (
 				<div key={g.country} role="group" aria-label={countryName(g.country)} className="flex flex-col gap-1">
 					<h4 className="mx-4 my-0 text-[12px] font-medium text-fg-4">{countryName(g.country)}</h4>
 					<Group>

@@ -214,6 +214,8 @@ const strings: Locale["strings"] = {
 	marketsAria: "Izbor tržišta za pretragu",
 	marketsCustom: "Prilagođeno",
 	marketsChoose: "Izaberi sajtove…",
+	marketsFilter: "Traži državu ili sajt",
+	marketsNone: "Ništa ne odgovara.",
 	presets: "Sačuvani izbori",
 	presetSave: "Sačuvaj izbor",
 	presetName: "Naziv izbora",

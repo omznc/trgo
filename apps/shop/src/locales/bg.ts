@@ -213,6 +213,8 @@ const strings: Locale["strings"] = {
 	marketsAria: "Избор на пазари за търсене",
 	marketsCustom: "По избор",
 	marketsChoose: "Избери сайтове…",
+	marketsFilter: "Търси държава или сайт",
+	marketsNone: "Нищо не съвпада.",
 	presets: "Предварителни настройки",
 	presetSave: "Запази като настройка",
 	presetName: "Име на настройката",

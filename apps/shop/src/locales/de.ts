@@ -214,6 +214,8 @@ const strings: Locale["strings"] = {
 	marketsAria: "Märkte für die Suche wählen",
 	marketsCustom: "Eigene Auswahl",
 	marketsChoose: "Seiten wählen…",
+	marketsFilter: "Land oder Seite suchen",
+	marketsNone: "Nichts passt.",
 	presets: "Voreinstellungen",
 	presetSave: "Als Voreinstellung speichern",
 	presetName: "Name der Voreinstellung",
