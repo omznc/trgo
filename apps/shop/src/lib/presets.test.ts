@@ -68,3 +68,12 @@ test("delete removes one preset by name", async () => {
 	p.deletePreset("none");
 	expect(p.getPresets()).toHaveLength(1);
 });
+
+test("country presets skip a country with manual-market sites only", async () => {
+	const { countryPresets, sameSet } = await fresh("country");
+	const row = (country: string, manualMarket = false) => ({ country, manualMarket, capabilities: { search: true } }) as never;
+	const table = { a: row("BA"), b: row("BA"), c: row("DE", true) };
+	expect(countryPresets(table)).toEqual([{ country: "BA", ids: ["a", "b"] }]);
+	expect(sameSet(["a", "b"], ["b", "a"])).toBe(true);
+	expect(sameSet(["a"], ["a", "b"])).toBe(false);
+});

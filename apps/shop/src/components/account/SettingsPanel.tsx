@@ -1,8 +1,10 @@
-import { availableTable, countryProviders, marketCountries, PROVIDERS, selectionCountry } from "@lagano/providers";
+import type { ProviderId } from "@lagano/providers";
 import { canInstall, storeUrl, useExtensionVersion } from "@/lib/extension";
-import { chooseMarket, countryName, useSelection } from "@/lib/market";
-import { Check, ChevronRight, ChevronsUpDown, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { chooseMarket, countryName, getSelection, useSelection } from "@/lib/market";
+import { Check, ChevronRight, ChevronsUpDown, ExternalLink, Plus, X } from "lucide-react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { deletePreset, savePreset, usePresets } from "@/lib/presets";
+import { Logo, MARKETS, type Market } from "@/components/shell/market-sites";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { LANG_INFO, LANGS, type Lang, lang, setLang } from "@/lib/lang";
 import { useSidePanel } from "@/components/shell/side-panel";
@@ -79,36 +81,109 @@ function ModelList({ connected }: { connected: boolean }) {
 	);
 }
 
-// A market is a country. A pick sets the search providers of that country and saves the choice.
-function MarketRow() {
-	const selected = useSelection();
-	// A country that only the extension serves is not a market without it.
-	const table = availableTable(PROVIDERS, useExtensionVersion() !== null);
-	const current = selectionCountry(PROVIDERS, selected);
+// One source must stay on, or the search has nowhere to look.
+function toggleSite(selected: ProviderId[], key: ProviderId) {
+	const next = selected.includes(key) ? selected.filter((id) => id !== key) : [...selected, key];
+	if (next.length) chooseMarket(next);
+}
+
+function SiteRow({ market, checked, locked, onToggle }: { market: Market; checked: boolean; locked: boolean; onToggle: (key: ProviderId) => void }) {
+	const installable = locked && canInstall();
 	return (
-		<div className={ROW}>
-			<span id="market-label">{ta.market}</span>
-			<DropdownMenu>
-				<DropdownMenuTrigger aria-labelledby="market-label" className={`${FOCUS} inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent text-fg-3`}>
-					{current ? countryName(current) : ta.marketMixed}
-					<ChevronsUpDown size={14} aria-hidden />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="solid min-w-44 rounded-2xl p-1.5">
-					<DropdownMenuRadioGroup value={current ?? ""} onValueChange={(c) => chooseMarket(countryProviders(table, c))}>
-						{marketCountries(table).map((c) => (
-							<DropdownMenuRadioItem key={c} value={c} className="min-h-10 rounded-xl text-sm">
-								{countryName(c)}
-							</DropdownMenuRadioItem>
+		<label className={`${MODEL_ROW} cursor-pointer ${locked && !installable ? "opacity-60" : ""}`}>
+			<input
+				type="checkbox"
+				checked={checked}
+				disabled={locked && !installable}
+				onChange={() => (locked ? window.open(storeUrl(), "_blank", "noopener") : onToggle(market.key))}
+				className="sr-only"
+			/>
+			<Logo src={market.logo} />
+			<span className="min-w-0 grow text-[15px]">{market.name}</span>
+			{locked ? (
+				<span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-fg-3">{installable ? strings.extensionGet : strings.extensionDesktop}</span>
+			) : (
+				<span aria-hidden className="grid w-5 place-items-center">
+					{checked && <Check size={18} strokeWidth={2.8} className="text-accent" />}
+				</span>
+			)}
+		</label>
+	);
+}
+
+// The sites of each country. Without the extension, a site that needs it shows an install badge.
+function SiteList() {
+	const selected = useSelection();
+	const hasExtension = useExtensionVersion() !== null;
+	return (
+		<div className="flex flex-col gap-3">
+			{MARKETS.map((g) => (
+				<div key={g.country} role="group" aria-label={countryName(g.country)} className="flex flex-col gap-1">
+					<h4 className="mx-4 my-0 text-[12px] font-medium text-fg-4">{countryName(g.country)}</h4>
+					<Group>
+						{g.providers.map((m) => (
+							<SiteRow key={m.key} market={m} checked={selected.includes(m.key)} locked={m.needsExtension && !hasExtension} onToggle={(key) => toggleSite(selected, key)} />
 						))}
-					</DropdownMenuRadioGroup>
-				</DropdownMenuContent>
-			</DropdownMenu>
+					</Group>
+				</div>
+			))}
 		</div>
 	);
 }
 
+// Enter saves the current choice under the typed name. Escape cancels.
+function PresetNameInput({ onDone }: { onDone: () => void }) {
+	const ref = useRef<HTMLInputElement>(null);
+	useEffect(() => ref.current?.focus(), []);
+	const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+		if (event.key === "Escape") return onDone();
+		if (event.key !== "Enter") return;
+		event.preventDefault();
+		const name = event.currentTarget.value.trim();
+		if (!name) return;
+		savePreset(name, getSelection());
+		onDone();
+	};
+	return <input ref={ref} type="text" maxLength={40} onKeyDown={onKey} placeholder={strings.presetName} aria-label={strings.presetName} className={`${ROW} ${FOCUS} w-full border-0 bg-transparent text-fg outline-none placeholder:text-fg-4`} />;
+}
+
+function PresetList() {
+	const presets = usePresets();
+	const [naming, setNaming] = useState(false);
+	return (
+		<Group>
+			{presets.map((p) => (
+				<div key={p.name} className={ROW}>
+					<span className="min-w-0 truncate">{p.name}</span>
+					<button
+						type="button"
+						aria-label={`${strings.presetDelete}: ${p.name}`}
+						onClick={() => deletePreset(p.name)}
+						className={`${FOCUS} grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-fg-3 hover:bg-white/10 hover:text-fg`}
+					>
+						<X size={14} aria-hidden />
+					</button>
+				</div>
+			))}
+			{naming ? (
+				<PresetNameInput onDone={() => setNaming(false)} />
+			) : (
+				<button type="button" onClick={() => setNaming(true)} className={`${ROW} ${FOCUS} w-full cursor-pointer justify-start border-0 bg-transparent text-left`}>
+					<Plus size={16} aria-hidden />
+					{strings.presetSave}
+				</button>
+			)}
+		</Group>
+	);
+}
+
 export default function SettingsPanel() {
-	const { open, close } = useSidePanel();
+	const { open, close, view } = useSidePanel();
+	const toMarket = view?.kind === "settings" && view.section === "market";
+	// "Choose sites" in the composer opens the panel at the site list.
+	useEffect(() => {
+		if (toMarket) document.getElementById("settings-market")?.scrollIntoView({ block: "start" });
+	}, [toMarket]);
 	const sessions = useSessions();
 	const key = useOpenRouterKey();
 	const connected = [!!key, sessions.olx, sessions.svex].filter(Boolean).length;
@@ -120,10 +195,11 @@ export default function SettingsPanel() {
 				<Section title={ta.modelHeading}>
 					<ModelList connected={!!key} />
 				</Section>
-				<Section title={ta.market} note={ta.marketDesc}>
-					<Group>
-						<MarketRow />
-					</Group>
+				<Section id="settings-market" title={ta.market} note={ta.marketDesc}>
+					<SiteList />
+				</Section>
+				<Section title={strings.presets}>
+					<PresetList />
 				</Section>
 				<Section title={ta.appearance} note={ta.languageDesc}>
 					<Group>

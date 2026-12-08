@@ -1,4 +1,4 @@
-import { parseSelection, PROVIDERS, type ProviderId } from "@lagano/providers";
+import { countryProviders, marketCountries, parseSelection, PROVIDERS, type ProviderId, type Table } from "@lagano/providers";
 import { useEffect, useSyncExternalStore } from "react";
 
 export type Preset = { name: string; ids: ProviderId[] };
@@ -64,4 +64,14 @@ export function savePreset(name: string, ids: readonly ProviderId[]) {
 export function deletePreset(name: string) {
 	load();
 	write(list.filter((p) => p.name !== name));
+}
+
+// The same ids in any order.
+export const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+// One preset for each country of the table. A country with manual-market sites only has none: the user adds those sites by hand.
+export function countryPresets(table: Table): { country: string; ids: string[] }[] {
+	return marketCountries(table)
+		.map((country) => ({ country, ids: countryProviders(table, country) }))
+		.filter((p) => p.ids.some((id) => !table[id]?.manualMarket));
 }

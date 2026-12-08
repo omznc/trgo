@@ -15,7 +15,7 @@ type Provider = ConnectTarget;
 
 export type SidePanelView =
 	| { kind: "detail"; listing: DetailListing }
-	| { kind: "settings" }
+	| { kind: "settings"; section?: "market" }
 	| { kind: "my-listings" }
 	| { kind: "connect"; provider?: Provider };
 

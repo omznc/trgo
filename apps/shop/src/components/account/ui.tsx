@@ -52,9 +52,9 @@ export function PanelBody({ children }: { children: ReactNode }) {
 	return <div className="scroll min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-6 flex flex-col gap-[22px]">{children}</div>;
 }
 
-export function Section({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
+export function Section({ id, title, note, children }: { id?: string; title: string; note?: ReactNode; children: ReactNode }) {
 	return (
-		<section className="flex flex-col gap-1.5">
+		<section id={id} className="flex scroll-mt-4 flex-col gap-1.5">
 			<h3 className="mx-4 my-0 text-[12px] font-semibold uppercase tracking-[.04em] text-fg-4">{title}</h3>
 			{children}
 			{note && <p className="mx-4 mt-1.5 mb-0 text-[12px] text-fg-4">{note}</p>}
