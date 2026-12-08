@@ -1,10 +1,21 @@
 import { availableTable, PROVIDERS, type ProviderId } from "@lagano/providers";
 import { ArrowUp, ChevronDown, ImagePlus } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+	DropdownMenu,
+	DropdownMenuCheckboxItem,
+	DropdownMenuContent,
+	DropdownMenuGroup,
+	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useExtensionVersion } from "@/lib/extension";
 import { countryName } from "@/lib/market";
 import { countryPresets, sameSet, usePresets } from "@/lib/presets";
-import { type ComponentProps, type MutableRefObject, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, type MutableRefObject, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FileUIPart } from "ai";
 import {
 	PromptInput,
@@ -19,7 +30,7 @@ import { useSuggestions } from "@/lib/suggestions";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { ModelButton } from "./Header";
-import { Logo, type Market, MARKETS } from "./market-sites";
+import { filterMarkets, fold, Logo, type Market, MARKETS } from "./market-sites";
 import { useSidePanel } from "./side-panel";
 import { taggedKey, untagListing, useTaggedListings } from "./tagged-listing";
 import { TaggedChip } from "./TaggedChip";
@@ -159,6 +170,44 @@ function MarketsTrigger({ on, ...props }: { on: Market[] } & ComponentProps<"but
 	);
 }
 
+// The menu reads typed letters as a jump to an item, so the keys stay in the field.
+// Arrow down moves into the list.
+function onFilterKey(event: KeyboardEvent<HTMLInputElement>) {
+	if (event.key === "Escape") return;
+	event.stopPropagation();
+	if (event.key !== "ArrowDown") return;
+	event.preventDefault();
+	event.currentTarget.closest('[role="menu"]')?.querySelector<HTMLElement>('[role^="menuitem"]:not([data-disabled])')?.focus();
+}
+
+// A search shows the sites that match as check items. A site that needs the missing extension is disabled.
+function SiteResults({ filter, selected, table, onSelect, hasPresets }: { filter: string; selected: ProviderId[]; table: Record<string, unknown>; onSelect: (ids: ProviderId[]) => void; hasPresets: boolean }) {
+	const groups = filterMarkets(filter);
+	const toggle = (key: ProviderId) => {
+		const next = selected.includes(key) ? selected.filter((id) => id !== key) : [...selected, key];
+		if (next.length) onSelect(next);
+	};
+	if (groups.length === 0 && !hasPresets) return <p className="px-2 py-2 text-sm text-fg-4">{strings.marketsNone}</p>;
+	return groups.map((g) => (
+		<DropdownMenuGroup key={g.country}>
+			<DropdownMenuLabel className="px-2 pt-1.5 pb-0.5 text-xs text-fg-4">{countryName(g.country)}</DropdownMenuLabel>
+			{g.providers.map((m) => (
+				<DropdownMenuCheckboxItem
+					key={m.key}
+					checked={selected.includes(m.key)}
+					disabled={!(m.key in table)}
+					onCheckedChange={() => toggle(m.key)}
+					onSelect={(event) => event.preventDefault()}
+					className="min-h-10 gap-2 rounded-xl text-sm"
+				>
+					<Logo src={m.logo} />
+					{m.name}
+				</DropdownMenuCheckboxItem>
+			))}
+		</DropdownMenuGroup>
+	));
+}
+
 // The menu lists the presets only. A country preset has the sites of the country, a saved preset has the sites that the user chose.
 function MarketsMenu({ selected, onSelect }: { selected: ProviderId[]; onSelect: (ids: ProviderId[]) => void }) {
 	const { open } = useSidePanel();
@@ -174,30 +223,52 @@ function MarketsMenu({ selected, onSelect }: { selected: ProviderId[]; onSelect:
 		const ids = [...country, ...mine].find((p) => p.key === key)?.ids;
 		if (ids?.length) onSelect(ids);
 	};
+	const [filter, setFilter] = useState("");
+	const filterRef = useRef<HTMLInputElement>(null);
+	const searching = filter.trim() !== "";
+	const shownMine = searching ? mine.filter((p) => fold(p.name).includes(fold(filter.trim()))) : mine;
+	// The menu focuses itself when it opens, so the field takes the focus one frame later.
+	// Only with a mouse: on a phone the keyboard would cover the list.
+	const onOpenChange = (isOpen: boolean) => {
+		if (!isOpen) return setFilter("");
+		if (matchMedia("(pointer: fine)").matches) requestAnimationFrame(() => filterRef.current?.focus());
+	};
 	return (
-		<DropdownMenu>
+		<DropdownMenu onOpenChange={onOpenChange}>
 			<DropdownMenuTrigger asChild>
 				<MarketsTrigger on={on} />
 			</DropdownMenuTrigger>
-			<DropdownMenuContent align="start" className="solid min-w-44 rounded-2xl p-1.5">
+			<DropdownMenuContent align="start" className="solid min-w-52 rounded-2xl p-1.5">
+				<input
+					ref={filterRef}
+					type="search"
+					value={filter}
+					onChange={(event) => setFilter(event.target.value)}
+					onKeyDown={onFilterKey}
+					placeholder={strings.marketsFilter}
+					aria-label={strings.marketsFilter}
+					className="mb-1 h-9 w-full rounded-xl bg-white/5 px-3 text-sm text-fg outline-none placeholder:text-fg-4 focus-visible:outline-2 focus-visible:outline-focus"
+				/>
 				<DropdownMenuRadioGroup value={current ?? "custom"} onValueChange={pick}>
-					{!current && (
+					{!searching && !current && (
 						<DropdownMenuRadioItem value="custom" disabled className="min-h-10 rounded-xl text-sm">
 							{strings.marketsCustom}: {on.map((m) => m.shortName).join(", ")}
 						</DropdownMenuRadioItem>
 					)}
-					{country.map((p) => (
-						<DropdownMenuRadioItem key={p.key} value={p.key} className="min-h-10 rounded-xl text-sm">
-							{p.name}
-						</DropdownMenuRadioItem>
-					))}
-					{mine.length > 0 && <DropdownMenuSeparator />}
-					{mine.map((p) => (
+					{!searching &&
+						country.map((p) => (
+							<DropdownMenuRadioItem key={p.key} value={p.key} className="min-h-10 rounded-xl text-sm">
+								{p.name}
+							</DropdownMenuRadioItem>
+						))}
+					{!searching && mine.length > 0 && <DropdownMenuSeparator />}
+					{shownMine.map((p) => (
 						<DropdownMenuRadioItem key={p.key} value={p.key} className="min-h-10 rounded-xl text-sm">
 							<span className="truncate">{p.name}</span>
 						</DropdownMenuRadioItem>
 					))}
 				</DropdownMenuRadioGroup>
+				{searching && <SiteResults filter={filter} selected={selected} table={table} onSelect={onSelect} hasPresets={shownMine.length > 0} />}
 				<DropdownMenuSeparator />
 				<DropdownMenuItem onSelect={() => open({ kind: "settings", section: "market" }, { fresh: true })} className="min-h-10 rounded-xl text-sm">
 					{strings.marketsChoose}

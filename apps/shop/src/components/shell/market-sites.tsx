@@ -13,7 +13,7 @@ export const MARKETS = marketCountries(PROVIDERS).map((country) => ({
 export type Market = (typeof MARKETS)[number]["providers"][number];
 
 // "Hrvatska" and "hrvatska" match "hrvat". The accents do not count.
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 // A user can type the English country name in any app language.
 const englishCountry = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -22,7 +22,8 @@ export function filterMarkets(filter: string) {
 	const needle = fold(filter.trim());
 	if (!needle) return MARKETS;
 	return MARKETS.map((g) => {
-		const countryHit = [g.country, countryName(g.country), englishCountry.of(g.country) ?? ""].some((t) => fold(t).includes(needle));
+		// A country matches at the start of a word, so "vin" does not find "Herzegovina", but "bosna i" finds "Bosna i Hercegovina".
+		const countryHit = [g.country, countryName(g.country), englishCountry.of(g.country) ?? ""].map(fold).some((t) => t.startsWith(needle) || t.split(/\s+/).some((word) => word.startsWith(needle)));
 		return countryHit ? g : { ...g, providers: g.providers.filter((m) => fold(`${m.name} ${m.shortName}`).includes(needle)) };
 	}).filter((g) => g.providers.length > 0);
 }
