@@ -12,6 +12,7 @@ export const UPSTREAMS: Record<string, string> = {
 	vintedhr: "https://www.vinted.hr",
 	vintedsi: "https://www.vinted.si",
 	vintedat: "https://www.vinted.at",
+	ilmotorsport: "https://www.ilmotorsport.de",
 };
 
 // These hosts are read-only through the proxy: GET only, these path prefixes only, no cookie, no authorization.
@@ -22,6 +23,7 @@ export const READ_ONLY: Record<string, string[]> = {
 	vintedhr: ["/catalog"],
 	vintedsi: ["/catalog"],
 	vintedat: ["/catalog"],
+	ilmotorsport: ["/en/s/"],
 };
 
 export const isReadOnly = (key: string) => Object.hasOwn(READ_ONLY, key);
