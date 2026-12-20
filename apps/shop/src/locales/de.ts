@@ -6,7 +6,7 @@ const strings: Locale["strings"] = {
 	wordmark: "TRGO",
 	mascotName: "Trgo",
 	tagline: "Was suchen wir?",
-	pageTitle: "trgo",
+	pageTitle: "trgo – Kleinanzeigen durchsuchen und Preise prüfen auf willhaben und mehr",
 	pageDescription: "Kaufe und verkaufe auf Kleinanzeigen-Portalen der Region im Chat.",
 	placeholderFollowUp: "Frag weiter…",
 	send: "Senden",

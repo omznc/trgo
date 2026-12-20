@@ -6,7 +6,7 @@ const strings: Locale["strings"] = {
 	wordmark: "TRGO",
 	mascotName: "Trgo",
 	tagline: "Što tražimo?",
-	pageTitle: "trgo",
+	pageTitle: "trgo – pretraga oglasa i procjena cijena na Njuškalu i u regiji",
 	pageDescription: "Kupi i prodaj na oglasnicima u regiji uz pomoć razgovora.",
 	placeholderFollowUp: "Pitaj dalje…",
 	send: "Pošalji",

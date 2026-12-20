@@ -19,6 +19,20 @@ function PostHogApp({ children }: { children: React.ReactNode }) {
 	);
 }
 
+const SITE = "https://trgo.dev/";
+
+const jsonLd = {
+	"@context": "https://schema.org",
+	"@type": "WebApplication",
+	name: "trgo",
+	url: SITE,
+	description: strings.pageDescription,
+	applicationCategory: "ShoppingApplication",
+	operatingSystem: "Web",
+	inLanguage: ["bs", "hr", "sr", "sl", "de", "bg", "en"],
+	offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+};
+
 export const Route = createRootRoute({
 	head: () => ({
 		meta: [
@@ -29,11 +43,19 @@ export const Route = createRootRoute({
 			{ name: "theme-color", content: "#0E1020" },
 			{ title: strings.pageTitle },
 			{ name: "description", content: strings.pageDescription },
+			{ property: "og:type", content: "website" },
+			{ property: "og:url", content: SITE },
+			{ property: "og:title", content: strings.pageTitle },
+			{ property: "og:description", content: strings.pageDescription },
+			{ property: "og:image", content: `${SITE}og.png` },
+			{ name: "twitter:card", content: "summary_large_image" },
 		],
 		links: [
 			{ rel: "stylesheet", href: appCss },
 			{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+			{ rel: "canonical", href: SITE },
 		],
+		scripts: [{ type: "application/ld+json", children: JSON.stringify(jsonLd) }],
 	}),
 	component: () => (
 		<html lang="bs">
